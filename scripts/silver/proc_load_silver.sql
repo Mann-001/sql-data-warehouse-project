@@ -3,11 +3,11 @@
 Stored Procedure: Load Silver Layer(bronze->silver)
 ========================================================================================
 Script Purpose:
-        This stored procedure perfors the ETL (Extract, Transform, Load) process to
+        This stored procedure performs the ETL (Extract, Transform, Load) process to
         populate the 'silver' schema tables from the 'bronze' schema.
 Actions Performed:
         -Truncate Silver Tables.
-        -Inserts Transformed and Cleansed Data from tha Bronze into Silver Tables.
+        -Inserts Transformed and Cleansed Data from the Bronze into Silver Tables.
 
 Parameters:
         None.
@@ -32,7 +32,7 @@ Create Or Alter Procedure silver.load_silver As
 		Print '---------------------------------------------';
 
 			 Set @start_time= GetDate();
-			 Print '>> Truncating Table: slver.crm_cust_info'
+			 Print '>> Truncating Table: silver.crm_cust_info'
 			 Truncate Table silver.crm_cust_info
 			 Print '>> Inserting Data Into: silver.crm_cust_info'
 			 Insert Into silver.crm_cust_info(
@@ -66,11 +66,11 @@ Create Or Alter Procedure silver.load_silver As
 			)t
 			Where flag_last =1
 			Set @end_time= GetDate();
-				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 				Print '-------------------'
 
 			Set @start_time= GetDate();
-			Print '>> Truncating Table: slver.crm_prd_info'
+			Print '>> Truncating Table: silver.crm_prd_info'
 			Truncate Table silver.crm_prd_info
 			Print '>> Inserting Data Into: silver.crm_prd_info'
 			Insert Into silver.crm_prd_info (
@@ -103,19 +103,19 @@ Create Or Alter Procedure silver.load_silver As
 				Cast(
 					DATEADD(day, -1, LEAD(prd_start_dt) OVER (PARTITION BY prd_key ORDER BY prd_start_dt)
 				) as Date)
-				AS prd_end_dt		--Calculate end Date as 1 Day befoe the next start date
+				AS prd_end_dt		--Calculate end Date as 1 Day before the next start date
 			From bronze.crm_prd_info
 			Set @end_time= GetDate();
-				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 				Print '-------------------'
 
 
 
 			Set @start_time= GetDate();
-			Print '>> Truncating Table: slver.crm_sales_details'
+			Print '>> Truncating Table: silver.crm_sales_details'
 			Truncate Table silver.crm_sales_details
 			Print '>> Inserting Data Into: silver.crm_sales_details'
-			Insert Into Silver.crm_sales_details(
+			Insert Into silver.crm_sales_details(
 					sls_ord_num		,
 					sls_prd_key		,			
 					sls_cust_id,
@@ -154,7 +154,7 @@ Create Or Alter Procedure silver.load_silver As
 				End as sls_price
 			From bronze.crm_sales_details
 			Set @end_time= GetDate();
-				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 				Print '-------------------'
 
 			Print '---------------------------------------------';
@@ -164,7 +164,7 @@ Create Or Alter Procedure silver.load_silver As
 
 
 			Set @start_time= GetDate();
-			Print '>> Truncating Table: slver.erp_cust_az12'
+			Print '>> Truncating Table: silver.erp_cust_az12'
 			Truncate Table silver.erp_cust_az12
 			Print '>> Inserting Data Into: silver.erp_cust_az12'
 			Insert Into silver.erp_cust_az12 (cid, bdate,gen)
@@ -177,36 +177,36 @@ Create Or Alter Procedure silver.load_silver As
 				End as bdate,
 				Case When Upper(Trim(gen)) IN ('F','FEMALE') Then 'Female'
 					 When Upper(Trim(gen)) IN ('M','MALE')  Then 'Male'
-					Else 'n/a'		--Normalize Gender values and handeled Unknown Cases
+					Else 'n/a'		--Normalize Gender values and handle unknown Cases
 				End as gen
 			From bronze.erp_cust_az12
 			Set @end_time= GetDate();
-				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 				Print '-------------------'
 
 
 
 			Set @start_time= GetDate();
-			Print '>> Truncating Table: slver.erp_loc_a101'
+			Print '>> Truncating Table: silver.erp_loc_a101'
 			Truncate Table silver.erp_loc_a101
 			Print '>> Inserting Data Into: silver.erp_loc_a101'
-			Insert Into silver.erp_loc_a101(cid,centrty)
+			Insert Into silver.erp_loc_a101(cid,cntry)
 			Select
 				replace(cid,'-','') as cid,
-				Case When Trim(centrty)= 'DE' Then 'Germany'
-					 When Trim(centrty) In ('US','USA') Then 'United States'
-					 When Trim(centrty)='' Or centrty Is Null Then 'n/a'
-					Else centrty		--Normalize and Handle Missing or Blank Country Codes
-				End as centry
+				Case When Trim(cntry)= 'DE' Then 'Germany'
+					 When Trim(cntry) In ('US','USA') Then 'United States'
+					 When Trim(cntry)='' Or cntry Is Null Then 'n/a'
+					Else Trim(cntry)		--Normalize and Handle Missing or Blank Country Codes
+				End as cntry
 			From bronze.erp_loc_a101
 			Set @end_time= GetDate();
-				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 				Print '-------------------'
 
 
 
 			Set @start_time= GetDate();
-			Print '>> Truncating Table: slver.erp_px_cat_g1v2'
+			Print '>> Truncating Table: silver.erp_px_cat_g1v2'
 			Truncate Table silver.erp_px_cat_g1v2
 			Print '>> Inserting Data Into: silver.erp_px_cat_g1v2'
 			Insert Into silver.erp_px_cat_g1v2(
@@ -222,16 +222,22 @@ Create Or Alter Procedure silver.load_silver As
 				maintenance
 			From bronze.erp_px_cat_g1v2
 			Set @end_time= GetDate();
-				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+				Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 				Print '-------------------'
+
+			Set @batch_end_time= GetDate();
+			Print '================================';
+			Print 'Loading Silver Layer Is Completed';
+			Print 'Total Load Duration: ' + Cast (DatedIff(second,@batch_start_time,@batch_end_time) as Nvarchar) + ' seconds';
+			Print '================================';
 		End Try
 
 		Begin Catch
 		Print '================================';
 		Print 'Error occured during the loading of silver Layer';
-		Print 'Error_Message' + Error_Message();
-		Print 'Error_Number' + Cast(Error_Number() as NVarchar);
-		Print 'Error_Number' + Cast(Error_State() as NVarchar);
+		Print 'Error Message: ' + Error_Message();
+		Print 'Error Number: ' + Cast(Error_Number() as NVarchar);
+		Print 'Error State: ' + Cast(Error_State() as NVarchar);
 		Print '================================';
 	End Catch
 End

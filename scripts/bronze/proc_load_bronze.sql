@@ -6,13 +6,17 @@ Script Purpose:
     This stored procedure loads data into 'bronze' from external CSV files.
     It performs the following actions:
     - Truncate the bronze tables before loading the data.
-    - Uses the 'BULK INSERT' command to load tha data from CSV fils to bronze tables.
+    - Uses the 'BULK INSERT' command to load the data from CSV files to bronze tables.
+
+Note:
+    Update the file paths in the BULK INSERT statements to where the
+    'datasets' folder lives on your machine before running.
 
 Parameters:
   None
-  This storage procedure does not accept any parameters or return any values.
+  This stored procedure does not accept any parameters or return any values.
 
-Use Examples:
+Usage Example:
     EXEC bronze.load_bronze
 ========================================================================================
 */
@@ -43,7 +47,7 @@ Begin
 			TabLock
 		);
 		Set @end_time= GetDate();
-		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 		Print '-------------------'
 
 		Set @start_time= GetDate();
@@ -59,7 +63,7 @@ Begin
 			TabLock
 		);
 		Set @end_time= GetDate();
-		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 		Print '-------------------'
 
 		Set @start_time= GetDate();
@@ -75,7 +79,7 @@ Begin
 			TabLock
 		);
 		Set @end_time= GetDate();
-		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 		Print '-------------------'
 
 		Print '---------------------------------------------';
@@ -88,14 +92,14 @@ Begin
 
 		Print '>>Inserting Data Into:bronze.erp_cust_az12 ';
 		BULK INSERT bronze.erp_cust_az12
-		FROM 'C:\SQL Server Management Studio 22\Project 2_Data_WareHouse\datasets\source_erp\cust_az12.csv'
+		FROM 'C:\SQL Server Management Studio 22\Project 2_Data_WareHouse\datasets\source_erp\CUST_AZ12.csv'
 		With (
 			FirstRow = 2,
 			Fieldterminator = ',',
 			TabLock
 		);
 		Set @end_time= GetDate();
-		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 		Print '-------------------'
 
 		Set @start_time= GetDate();
@@ -104,14 +108,14 @@ Begin
 
 		Print '>>Inserting Data Into:bronze.erp_loc_a101 ';
 		BULK INSERT bronze.erp_loc_a101
-		FROM 'C:\SQL Server Management Studio 22\Project 2_Data_WareHouse\datasets\source_erp\loc_a101.csv'
+		FROM 'C:\SQL Server Management Studio 22\Project 2_Data_WareHouse\datasets\source_erp\LOC_A101.csv'
 		With (
 			FirstRow = 2,
 			Fieldterminator = ',',
 			TabLock
 		);
 		Set @end_time= GetDate();
-		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 		Print '-------------------'
 
 		Set @start_time= GetDate();
@@ -120,29 +124,29 @@ Begin
 
 		Print '>>Inserting Data Into:bronze.erp_px_cat_g1v2 ';
 		BULK INSERT bronze.erp_px_cat_g1v2
-		FROM 'C:\SQL Server Management Studio 22\Project 2_Data_WareHouse\datasets\source_erp\px_cat_g1v2.csv'
+		FROM 'C:\SQL Server Management Studio 22\Project 2_Data_WareHouse\datasets\source_erp\PX_CAT_G1V2.csv'
 		With (
 			FirstRow = 2,
 			Fieldterminator = ',',
 			TabLock
 		);
 		Set @end_time= GetDate();
-		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + 'seconds';
+		Print '>>Load Duration: ' + Cast (DatedIff(second,@start_time,@end_time) as Nvarchar) + ' seconds';
 		Print '-------------------';
 
 		Set @batch_end_time=GetDate();
 		Print '================================';
 		Print 'Loading Bronze Layer Is Completed';
-		Print 'Total Load Duration: ' + Cast (DatedIff(second,@batch_start_time,@batch_end_time) as Nvarchar) + 'seconds';
+		Print 'Total Load Duration: ' + Cast (DatedIff(second,@batch_start_time,@batch_end_time) as Nvarchar) + ' seconds';
 		Print '================================';
 
 	End Try
 	Begin Catch
 		Print '================================';
 		Print 'Error occured during the loading of Bronze Layer';
-		Print 'Error_Message' + Error_Message();
-		Print 'Error_Number' + Cast(Error_Number() as NVarchar);
-		Print 'Error_Number' + Cast(Error_State() as NVarchar);
+		Print 'Error Message: ' + Error_Message();
+		Print 'Error Number: ' + Cast(Error_Number() as NVarchar);
+		Print 'Error State: ' + Cast(Error_State() as NVarchar);
 		Print '================================';
 	End Catch
 End
