@@ -1,202 +1,146 @@
 /*
-=================================================================================
-Quality Checks
-=================================================================================
+===============================================================================
+Quality Checks: Silver Layer
+===============================================================================
 Script Purpose:
-    This script performs various quality checks for data consistency, accuracy,
-    and standardization across the 'silver' schema. It includes checks for:
-    -Null or Duplicate Primary Keys.
-    -Unwanted Spaces in the String fields.
-    -Data Standardization and Consistency.
-    -Invalid Date ranges and orders.
-    -Data Consistency between related Fields.
+    This script runs quality checks on the 'silver' schema after it is loaded.
+    It checks for:
+    - Null or duplicate primary keys
+    - Unwanted spaces in string fields
+    - Data standardisation and consistency
+    - Invalid date ranges and date orders
+    - Consistency between related fields (sales = quantity * price)
+    - Keys that will not join to other tables
 
 Usage Notes:
-    -Run these checks after data loading silver layer.
-    -Investigate and resolve any discrepancies found during the checks.
-==================================================================================
+    - Run after EXEC silver.load_silver.
+    - Every check below is written so that the EXPECTED result is NO ROWS,
+      except the "Distinct values" checks, which list values for review.
+===============================================================================
 */
 
+-- ============================================================================
+-- silver.crm_cust_info
+-- ============================================================================
 
---Check For duplicates or Null in Primary Key
---Expectation: No Result
-Select 
-	cst_id,
-	Count(*)
-From silver.crm_cust_info
-Group by cst_id
-Having Count(*)>1 or cst_id is Null
+-- Null or duplicate primary key | Expectation: no rows
+SELECT cst_id, COUNT(*) AS row_count
+FROM silver.crm_cust_info
+GROUP BY cst_id
+HAVING COUNT(*) > 1 OR cst_id IS NULL;
 
+-- Unwanted spaces | Expectation: no rows
+SELECT cst_key
+FROM silver.crm_cust_info
+WHERE cst_key != TRIM(cst_key)
+   OR cst_firstname != TRIM(cst_firstname)
+   OR cst_lastname  != TRIM(cst_lastname);
 
--- Check For Unwanted Spaces
---expectation: No result
-Select
-cst_firstname
-From silver.crm_cust_info
-where cst_firstname != Trim(cst_firstname)
+-- Distinct values (review: only 'Male', 'Female', 'n/a' / 'Single', 'Married', 'n/a')
+SELECT DISTINCT cst_gndr FROM silver.crm_cust_info;
+SELECT DISTINCT cst_marital_status FROM silver.crm_cust_info;
 
---Data Standardization and Consistancy
-Select Distinct cst_gndr
-From silver.crm_cust_info
---Similar for marital status
+-- ============================================================================
+-- silver.crm_prd_info
+-- ============================================================================
 
-Select * From silver.crm_cust_info
-=========================================================================================
+-- Null or duplicate primary key | Expectation: no rows
+SELECT prd_id, COUNT(*) AS row_count
+FROM silver.crm_prd_info
+GROUP BY prd_id
+HAVING COUNT(*) > 1 OR prd_id IS NULL;
 
+-- Unwanted spaces | Expectation: no rows
+SELECT prd_nm
+FROM silver.crm_prd_info
+WHERE prd_nm != TRIM(prd_nm);
 
---Quality check for silver layer
+-- Null or negative cost | Expectation: no rows
+SELECT prd_id, prd_cost
+FROM silver.crm_prd_info
+WHERE prd_cost < 0 OR prd_cost IS NULL;
 
---Check For duplicates or Null in Primary Key
---Expectation: No Result
-Select 
-	prd_id,
-	Count(*)
-From silver.crm_prd_info
-Group by prd_id
-having Count(*)>1 Or prd_id is null
+-- Distinct values (review: 'Mountain', 'Road', 'Other Sales', 'Touring', 'n/a')
+SELECT DISTINCT prd_line FROM silver.crm_prd_info;
 
---Check For Unwanted Spaces
---Expectation: No Result
-Select
-prd_nm
-From silver.crm_prd_info
-where prd_nm != Trim(prd_nm)
+-- End date before start date | Expectation: no rows
+SELECT *
+FROM silver.crm_prd_info
+WHERE prd_end_dt < prd_start_dt;
 
---Check for Nulls or Negative prices
---Expectations: No Result
-Select 
-	prd_cost
-From silver.crm_prd_info
-Where prd_cost <0 or prd_cost is Null
+-- ============================================================================
+-- silver.crm_sales_details
+-- ============================================================================
 
---Data Standardization & Consistency
-Select Distinct
-prd_line
-From silver.crm_prd_info
+-- Order date after ship or due date | Expectation: no rows
+SELECT sls_ord_num, sls_order_dt, sls_ship_dt, sls_due_dt
+FROM silver.crm_sales_details
+WHERE sls_order_dt > sls_ship_dt
+   OR sls_order_dt > sls_due_dt;
 
---Check For Invalid Date Orders
-Select *
-From silver.crm_prd_info
-Where prd_end_dt<prd_start_dt
---Also end of the history must be younger than the start of the next record
---(No overlapping date for the price)
+-- Dates outside a sensible range | Expectation: no rows
+SELECT sls_ord_num, sls_order_dt
+FROM silver.crm_sales_details
+WHERE sls_order_dt < '1990-01-01' OR sls_order_dt > '2050-01-01';
 
-Select * From silver.crm_prd_info
-===========================================================================================
+-- Sales must equal quantity * price, and none may be null, zero or negative
+-- Expectation: no rows
+SELECT DISTINCT sls_sales, sls_quantity, sls_price
+FROM silver.crm_sales_details
+WHERE sls_sales != sls_quantity * sls_price
+   OR sls_sales IS NULL OR sls_quantity IS NULL OR sls_price IS NULL
+   OR sls_sales <= 0    OR sls_quantity <= 0    OR sls_price <= 0
+ORDER BY sls_sales, sls_quantity, sls_price;
 
+-- Sales rows whose product or customer will not join | Expectation: no rows
+SELECT sls_ord_num, sls_prd_key
+FROM silver.crm_sales_details
+WHERE sls_prd_key NOT IN (SELECT prd_key FROM silver.crm_prd_info);
 
---QUALITY CHECK fOR SILVER TABLE		
+SELECT sls_ord_num, sls_cust_id
+FROM silver.crm_sales_details
+WHERE sls_cust_id NOT IN (SELECT cst_id FROM silver.crm_cust_info WHERE cst_id IS NOT NULL);
 
---Check For Invalid Dates
-Select 
-NullIf(sls_order_dt,0) sls_order_dt
-From silver.crm_sales_details
-Where sls_order_dt<=0 
-Or Len(sls_order_dt)!=8
-Or sls_order_dt>20500101
-Or sls_order_dt<19900101
+-- ============================================================================
+-- silver.erp_cust_az12
+-- ============================================================================
 
-/*		Select 
-		NullIf(sls_ship_dt,0) sls_ship_dt
-		From bronze.crm_sales_details
-		Where sls_ship_dt<=0 
-		Or Len(sls_ship_dt)!=8
-		Or sls_ship_dt>20500101
-		Or sls_ship_dt<19900101
+-- Customer ids that will not join to CRM | Expectation: no rows
+SELECT cid
+FROM silver.erp_cust_az12
+WHERE cid NOT IN (SELECT cst_key FROM silver.crm_cust_info);
 
-		Select 
-		NullIf(sls_due_dt,0) sls_due_dt
-		From bronze.crm_sales_details
-		Where sls_due_dt<=0 
-		Or Len(sls_due_dt)!=8
-		Or sls_due_dt>20500101
-		Or sls_due_dt<19900101
-*/
---Check for Invalid Date Orders
-select sls_order_dt
-From silver.crm_sales_details
-Where sls_order_dt> sls_ship_dt Or sls_order_dt> sls_due_dt
+-- Birthdates in the future or customers over 100 years old
+-- Expectation: no future dates (very old dates are listed for review)
+SELECT bdate
+FROM silver.erp_cust_az12
+WHERE bdate < '1926-01-01' OR bdate > GETDATE();
 
---Check Data Consistency: Between Sales, Quantity And price
--->>Sales=Quantity*Price
--->>Values must not be Null, Zero Or Negative
+-- Distinct values (review: 'Male', 'Female', 'n/a')
+SELECT DISTINCT gen FROM silver.erp_cust_az12;
 
-Select Distinct
-	 sls_sales,
-	sls_quantity,
-	sls_price
-From silver.crm_sales_details
-Where sls_sales != sls_quantity * sls_price
-Or sls_sales Is Null Or sls_quantity Is Null Or sls_price Is Null
-Or sls_sales <=0 Or sls_quantity <=0 Or sls_price <=0
-Order By sls_sales, sls_quantity, sls_price
+-- ============================================================================
+-- silver.erp_loc_a101
+-- ============================================================================
 
+-- Customer ids that will not join to CRM | Expectation: no rows
+SELECT cid
+FROM silver.erp_loc_a101
+WHERE cid NOT IN (SELECT cst_key FROM silver.crm_cust_info);
 
-Select * From silver.crm_sales_details 
-=======================================================================================
+-- Distinct values (review: full country names and 'n/a', no codes or blanks)
+SELECT DISTINCT cntry
+FROM silver.erp_loc_a101
+ORDER BY cntry;
 
+-- ============================================================================
+-- silver.erp_px_cat_g1v2
+-- ============================================================================
 
+-- Unwanted spaces | Expectation: no rows
+SELECT *
+FROM silver.erp_px_cat_g1v2
+WHERE cat != TRIM(cat) OR subcat != TRIM(subcat) OR maintenance != TRIM(maintenance);
 
---Check with the data joining other tables 
-Select 
-	cid
-From silver.erp_cust_az12
-	Where Case When cid Like 'NAS%' then Substring(cid,4,Len(cid))
-			 Else cid
-		End Not In (Select cst_key From silver.crm_cust_info)
-/*Select *
-  From silver.crm_cust_info
- */
-
---Identifying out of range Bdates
-Select 
-	bdate
-from silver.erp_cust_az12
-where bdate<'1926-01-01'Or bdate> GetDate()--BIRTHDATE IN FUTURE AND CUSTOMER OVER 100 YRS OLD
-
---Data standardization and Consistency
-select Distinct
-gen 
-From silver.erp_cust_az12
-
-Select * From silver.erp_cust_az12
-================================================================================================
-
-
-
-Select
-	replace(cid,'-','') as cid,
-	centrty
-From silver.erp_loc_a101
-Where replace(cid,'-','') Not In (Select cst_key From silver.crm_cust_info)
-
---Data Standardization and Consistency
-Select Distinct
-	centrty as old_centrty,
-	Case When Trim(centrty)= 'DE' Then 'Germany'
-		 When Trim(centrty) In ('US','USA') Then 'United States'
-		 When Trim(centrty)='' Or centrty Is Null Then 'n/a'
-		Else centrty
-	End as centry
-From silver.erp_loc_a101
-Order by centrty
-
-Select * From silver.erp_loc_a101
-===================================================================================================
-
-
-
-
---Check For Unwanted Spaces
-Select 
-	*
-From silver.erp_px_cat_g1v2
-Where Trim(cat) != cat Or Trim(subcat) !=subcat Or maintenance != Trim(maintenance)
-
-
-Select Distinct
-	Maintenance,
-	cat,
-	subcat
-From silver.erp_px_cat_g1v2
-======================================================================================================
+-- Distinct values (review)
+SELECT DISTINCT maintenance FROM silver.erp_px_cat_g1v2;
